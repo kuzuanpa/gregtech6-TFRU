@@ -242,7 +242,7 @@ public class LH {
 	, TOOLTIP_TWILIGHT_MAZE_HEDGE_BREAKING = "gt.lang.twilightforest.mazehedgebreaking"
 	, TOOLTIP_TWILIGHT_MAZE_STONE_BREAKING = "gt.lang.twilightforest.mazestonebreaking"
 	, TOOLTIP_TWILIGHT_TOWER_WOOD_BREAKING = "gt.lang.twilightforest.towerwoodbreaking"
-	, TOOLTIP_NUCLEAR_ROD = "gt.lang.nuclear.rod"
+    , TOOLTIP_NUCLEAR_ROD = "gt.lang.nuclear.rod"
 	, TOOLTIP_NUCLEAR_EMISSION = "gt.lang.nuclear.emission"
 	, TOOLTIP_NUCLEAR_SELF = "gt.lang.nuclear.self"
 	, TOOLTIP_NUCLEAR_MAXIMUM = "gt.lang.nuclear.maximum"
