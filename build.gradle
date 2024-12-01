@@ -161,7 +161,7 @@ apply plugin: 'forge'
 sourceCompatibility = 1.8
 targetCompatibility = 1.8
 group = "com.gregoriust.gregtech"
-archivesBaseName = "gregtech_TFRU_1.7.10"
+archivesBaseName = "gregtech_TFRU_autoI18n_1.7.10"
 if (!gradle.startParameter.projectProperties.containsKey("version") && System.getenv("ARTIFACT_VERSION")) {
 	version = System.getenv("ARTIFACT_VERSION")
 }
