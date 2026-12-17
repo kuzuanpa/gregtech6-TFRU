@@ -19,6 +19,7 @@
 
 package gregtech.tileentity.multiblocks;
 
+import cn.kuzuanpa.ktfruaddon.api.tile.IWailaTile;
 import gregapi.code.ArrayListNoNulls;
 import gregapi.code.ItemStackContainer;
 import gregapi.code.TagData;
@@ -55,6 +56,7 @@ import static gregapi.data.CS.*;
  * @author Gregorius Techneticies
  */
 public class MultiTileEntityBedrockDrill extends TileEntityBase10MultiBlockBase implements ITileEntityEnergy, ITileEntityEnergyDataCapacitor, IMultiBlockEnergy, IMultiBlockFluidHandler, IFluidHandler, ITileEntityRunningPossible {
+	private static final long ENERGY_PER_OPERATION = 32768;
 	public long mEnergy = 0;
 	public int mType = rng(BlocksGT.stones.length+(IL.EtFu_Deepslate_Cobble.exists() ? 2 : 1));
 	public TagData mEnergyTypeAccepted = TD.Energy.RU;
@@ -136,7 +138,10 @@ public class MultiTileEntityBedrockDrill extends TileEntityBase10MultiBlockBase 
 		aList.add(Chat.WHITE         + LH.get("gt.tooltip.multiblock.bedrockdrill.4"));
 		if (IL.HBM_Bedrock_Coltan.exists() || IL.HBM_Bedrock_Oil.exists())
 		aList.add(Chat.BLINKING_CYAN + LH.get("gt.tooltip.multiblock.bedrockdrill.5"));
-		aList.add(Chat.GREEN         + LH.get(LH.ENERGY_INPUT) + ": " + Chat.WHITE + "1024 - 4096 " + mEnergyTypeAccepted.getLocalisedChatNameShort() + Chat.WHITE + "/A, max 8"+Chat.CYAN+"A/t");
+		LH.addEnergyToolTips(this, aList, mEnergyTypeAccepted, null, null, null);
+		// One operation per tick. The buffer accepts more than eight packets at lower speeds.
+		long tMax = getEnergySizeInputMax(mEnergyTypeAccepted, SIDE_ANY);
+		IWailaTile.addEnergyFlowDesc(aList, Chat.GREEN + LH.get(LH.ENERGY_REQUIRED) + ": ", mEnergyTypeAccepted, tMax, ENERGY_PER_OPERATION / tMax, " (" + ENERGY_PER_OPERATION + mEnergyTypeAccepted.getLocalisedChatNameShort() + Chat.WHITE + "/t)");
 		super.addToolTips(aList, aStack, aF3_H);
 	}
 	
@@ -152,8 +157,8 @@ public class MultiTileEntityBedrockDrill extends TileEntityBase10MultiBlockBase 
 			if (slotHas(0)) {
 				ST.move(delegator(SIDE_TOP), getAdjacentInventory(SIDE_TOP));
 			}
-			if (mEnergy >= 32768 && !slotHas(0) && checkStructure(F) && mTank.drainAll(100)) {
-				mEnergy -= 32768;
+			if (mEnergy >= ENERGY_PER_OPERATION && !slotHas(0) && checkStructure(F) && mTank.drainAll(100)) {
+				mEnergy -= ENERGY_PER_OPERATION;
 				// Switch Stone Type randomly. The plus 1 is for the Vanilla Stone case.
 				if (rng(1000) == 0) mType = rng(BlocksGT.stones.length+(IL.EtFu_Deepslate_Cobble.exists() ? 2 : 1));
 				// a 0-18 of 128 Chance to be an Ore.

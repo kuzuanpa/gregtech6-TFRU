@@ -19,12 +19,14 @@
 
 package gregapi.data;
 
+import cn.kuzuanpa.ktfruaddon.api.tile.IWailaTile;
 import gregapi.code.HashSetNoNulls;
 import gregapi.code.TagData;
 import gregapi.lang.LanguageHandler;
 import gregapi.tileentity.behavior.TE_Behavior_Energy_Converter;
 import gregapi.tileentity.behavior.TE_Behavior_Energy_Stats;
 import gregapi.tileentity.energy.ITileEntityEnergy;
+import gregapi.tileentity.machines.MultiTileEntityBasicMachine;
 import gregapi.util.UT;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -411,17 +413,29 @@ public class LH {
 	
 	public static final void addEnergyToolTips(ITileEntityEnergy aTileEntity, List<String> aToolTips, TagData aEnergyTypeIN, TagData aEnergyTypeOUT, String aSidesIN, String aSidesOUT) {
 		if (aEnergyTypeIN != null) {
-			long tMin = aTileEntity.getEnergySizeInputMin(aEnergyTypeOUT, SIDE_ANY), tRec = aTileEntity.getEnergySizeInputRecommended(aEnergyTypeOUT, SIDE_ANY), tMax = aTileEntity.getEnergySizeInputMax(aEnergyTypeOUT, SIDE_ANY);
-			aToolTips.add(Chat.GREEN + LH.get(LH.ENERGY_INPUT ) + ": " + Chat.WHITE + (tMin == tMax ? tMin : tMin +" - "+ tMax) + " " + aEnergyTypeIN .getLocalisedChatNameShort() + Chat.WHITE +"/t"+ (UT.Code.stringInvalid(aSidesIN )?"":", "+aSidesIN ));
-			aToolTips.add(getToolTipRedstoneFluxAccept(aEnergyTypeIN));
+			long tMin = aTileEntity.getEnergySizeInputMin(aEnergyTypeIN, SIDE_ANY), tMax = aTileEntity.getEnergySizeInputMax(aEnergyTypeIN, SIDE_ANY);
+			long tAmps = 1;
+			String tSuffix = "";
+			if (aTileEntity instanceof MultiTileEntityBasicMachine) {
+				MultiTileEntityBasicMachine tMachine = (MultiTileEntityBasicMachine)aTileEntity;
+				if (tMachine.mEnergyTypeAccepted == aEnergyTypeIN) tAmps = tMachine.mMaxAmpere;
+				if (tAmps > 1) tSuffix = " (max " + tMachine.mInputMax + aEnergyTypeIN.getLocalisedChatNameShort() + Chat.WHITE + "/t)";
+			}
+			addEnergyFlowToolTip(aToolTips, F, aEnergyTypeIN, tMin, tMax, tAmps, tSuffix, aSidesIN);
 		}
 		if (aEnergyTypeOUT != null) {
-			long tMin = aTileEntity.getEnergySizeOutputMin(aEnergyTypeOUT, SIDE_ANY), tRec = aTileEntity.getEnergySizeOutputRecommended(aEnergyTypeOUT, SIDE_ANY), tMax = aTileEntity.getEnergySizeOutputMax(aEnergyTypeOUT, SIDE_ANY);
-			aToolTips.add(Chat.RED   + LH.get(LH.ENERGY_OUTPUT) + ": " + Chat.WHITE + (tMin == tMax ? tMin : tMin +" - "+ tMax) + " " + aEnergyTypeOUT.getLocalisedChatNameShort() + Chat.WHITE +"/t"+ (UT.Code.stringInvalid(aSidesOUT)?"":", "+aSidesOUT));
-			aToolTips.add(getToolTipRedstoneFluxEmit(aEnergyTypeOUT));
+			long tMin = aTileEntity.getEnergySizeOutputMin(aEnergyTypeOUT, SIDE_ANY), tMax = aTileEntity.getEnergySizeOutputMax(aEnergyTypeOUT, SIDE_ANY);
+			addEnergyFlowToolTip(aToolTips, T, aEnergyTypeOUT, tMin, tMax, 1, "", aSidesOUT);
 		}
 	}
-	
+
+	public static void addEnergyFlowToolTip(List<String> aList, boolean aEmitting, TagData aType, long aMin, long aMax, long aAmps, String aSuffix, String aSides) {
+		String tPrefix = aEmitting ? Chat.RED + get(ENERGY_OUTPUT) : Chat.GREEN + get(ENERGY_INPUT);
+		IWailaTile.addEnergyFlowDesc(aList, tPrefix + ": ", aType, aMin, aMax, aAmps, aSuffix + (UT.Code.stringInvalid(aSides) ? "" : ", " + aSides));
+		String tRF = aEmitting ? getToolTipRedstoneFluxEmit(aType) : getToolTipRedstoneFluxAccept(aType);
+		if (tRF != null) aList.add(tRF);
+	}
+
 	public static final String getToolTipRedstoneFluxEmit(TagData aEnergyType) {
 		if (aEnergyType == TD.Energy.KU) return Chat.ORANGE + LH.get(LH.EMITS_REDSTONE_FLUX_LOSS)+" 50%";
 		if (aEnergyType == TD.Energy.RF) return Chat.ORANGE + LH.get(LH.EMITS_REDSTONE_FLUX);

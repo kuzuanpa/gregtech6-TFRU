@@ -65,6 +65,7 @@ import net.minecraftforge.fluids.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static cn.kuzuanpa.ktfruaddon.api.tile.util.kTileNBT.MAX_AMPERE;
 import static gregapi.data.CS.*;
 
 /**
@@ -100,6 +101,8 @@ public class MultiTileEntityBasicMachine extends TileEntityBase09FacingSingle im
 	public byte mFluidInputs  = 127, mFluidOutputs = 127, mFluidAutoInput = SIDE_UNDEFINED, mFluidAutoOutput = SIDE_UNDEFINED;
 	public short mEfficiency = 10000;
 	public int mParallel = 1, mInvSize = 0, mOverclockingLoss = 8;
+	// mInputMax is the power budget per tick. MAX_AMPERE counts packets at the highest input voltage.
+	public long mMaxAmpere = 1;
 	public long mEnergy = 0, mInputMin = 16, mInput = 32, mInputMax = 64, mMinEnergy = 0, mOutputEnergy = 0, mOutputEnergyLast=0, mChargeRequirement = 0;
 	public TagData mEnergyTypeAccepted = TD.Energy.TU, mEnergyTypeEmitted = TD.Energy.QU, mEnergyTypeCharged = TD.Energy.TU;
 	public Recipe mLastRecipe = null, mCurrentRecipe = null;
@@ -129,9 +132,12 @@ public class MultiTileEntityBasicMachine extends TileEntityBase09FacingSingle im
 		if (aNBT.hasKey(NBT_WASTE_ENERGY)) mWasteEnergy = aNBT.getBoolean(NBT_WASTE_ENERGY);
 		if (aNBT.hasKey(NBT_SPECIAL_IS_START_ENERGY)) mSpecialIsStartEnergy = aNBT.getBoolean(NBT_SPECIAL_IS_START_ENERGY);
 		if (aNBT.hasKey(NBT_EFFICIENCY)) mEfficiency = (short)UT.Code.bind_(0, 10000, aNBT.getShort(NBT_EFFICIENCY));
-		if (aNBT.hasKey(NBT_INPUT)) {mInput = aNBT.getLong(NBT_INPUT); mInputMin = mInput / 2; mInputMax = mInput * 2;}
+		long tVoltageMax = mInputMax / mMaxAmpere;
+		if (aNBT.hasKey(NBT_INPUT)) {mInput = aNBT.getLong(NBT_INPUT); mInputMin = mInput / 2; tVoltageMax = mInput * 2;}
 		if (aNBT.hasKey(NBT_INPUT_MIN)) {mInputMin = aNBT.getLong(NBT_INPUT_MIN);}
-		if (aNBT.hasKey(NBT_INPUT_MAX)) {mInputMax = aNBT.getLong(NBT_INPUT_MAX);}
+		if (aNBT.hasKey(NBT_INPUT_MAX)) tVoltageMax = aNBT.getLong(NBT_INPUT_MAX);
+		if (aNBT.hasKey(MAX_AMPERE)) mMaxAmpere = Math.max(1, aNBT.getLong(MAX_AMPERE));
+		mInputMax = Math.multiplyExact(tVoltageMax, mMaxAmpere);
 		if (aNBT.hasKey(NBT_MINENERGY)) {mMinEnergy = aNBT.getLong(NBT_MINENERGY);}
 		if (aNBT.hasKey(NBT_PARALLEL)) {mParallel = Math.max(1, aNBT.getInteger(NBT_PARALLEL));}
 		if (aNBT.hasKey(NBT_PARALLEL_DURATION)) mParallelDuration = aNBT.getBoolean(NBT_PARALLEL_DURATION);
@@ -560,6 +566,10 @@ public class MultiTileEntityBasicMachine extends TileEntityBase09FacingSingle im
 			return aAmount;
 		}
 		if (aEnergyType == mEnergyTypeAccepted) {
+			if (mMaxAmpere > 1) {
+				aAmount = Math.min(aAmount, getEnergyDemanded(aEnergyType, aSide, aSize));
+				if (aAmount <= 0) return 0;
+			}
 			if (aDoInject) mStateNew = tPositive;
 			long tInput = Math.min(mInputMax - mEnergy, aSize * aAmount), tConsumed = Math.min(aAmount, (tInput/aSize) + (tInput%aSize!=0?1:0));
 			if (aDoInject) mEnergy += tConsumed * aSize;
@@ -574,7 +584,13 @@ public class MultiTileEntityBasicMachine extends TileEntityBase09FacingSingle im
 	@Override public boolean isEnergyEmittingTo             (TagData aEnergyType, byte aSide, boolean aTheoretical) {return (aTheoretical || !mStopped) && (SIDES_INVALID[mEnergyOutput] || FACING_ROTATIONS[mFacing][aSide]==mEnergyOutput) && super.isEnergyEmittingTo   (aEnergyType, aSide, aTheoretical);}
 	@Override public long getEnergySizeInputMin             (TagData aEnergyType, byte aSide) {return mInputMin;}
 	@Override public long getEnergySizeInputRecommended     (TagData aEnergyType, byte aSide) {return mInput;}
-	@Override public long getEnergySizeInputMax             (TagData aEnergyType, byte aSide) {return mInputMax;}
+	@Override public long getEnergySizeInputMax             (TagData aEnergyType, byte aSide) {return mInputMax / mMaxAmpere;}
+	@Override public long getEnergyDemanded(TagData aEnergyType, byte aSide, long aSize) {
+		if (mMaxAmpere <= 1) return super.getEnergyDemanded(aEnergyType, aSide, aSize);
+		aSize = Math.abs(aSize);
+		if (mStopped || aEnergyType != mEnergyTypeAccepted || aSize <= 0 || aSize < mInputMin || aSize > getEnergySizeInputMax(aEnergyType, aSide)) return 0;
+		return Math.max(0, mInputMax - mEnergy) / aSize;
+	}
 	@Override public long getEnergySizeOutputMin            (TagData aEnergyType, byte aSide) {return 1;}
 	@Override public long getEnergySizeOutputRecommended    (TagData aEnergyType, byte aSide) {return mInputMax;}
 	@Override public long getEnergySizeOutputMax            (TagData aEnergyType, byte aSide) {return Integer.MAX_VALUE;}
