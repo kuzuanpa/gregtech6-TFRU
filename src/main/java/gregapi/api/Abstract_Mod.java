@@ -21,7 +21,6 @@ package gregapi.api;
 
 import cpw.mods.fml.common.event.*;
 import gregapi.GT_API_Proxy_Client;
-import gregapi.NEI_GT_IMCSender;
 import gregapi.code.ArrayListNoNulls;
 import gregapi.compat.ICompat;
 import gregapi.util.CR;
